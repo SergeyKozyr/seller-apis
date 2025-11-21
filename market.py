@@ -11,6 +11,22 @@ logger = logging.getLogger(__file__)
 
 
 def get_product_list(page, campaign_id, access_token):
+    """Получает список товаров из магазина на Яндекс Маркете.
+
+    Args:
+        page (str): Токен страницы для пагинации.
+        campaign_id (str): Идентификатор магазина.
+        access_token (str): OAuth-токен авторизации.
+
+    Returns:
+        dict: Словарь с результатами запроса (товары, пагинация и т.д.).
+
+    Examples:
+        >>> get_product_list("", "123456", "ya_oauth_token")
+
+        >>> get_product_list(123, None, 456)
+    """
+
     endpoint_url = "https://api.partner.market.yandex.ru/"
     headers = {
         "Content-Type": "application/json",
@@ -30,6 +46,22 @@ def get_product_list(page, campaign_id, access_token):
 
 
 def update_stocks(stocks, campaign_id, access_token):
+    """Обновляет остатки товаров в магазине на Яндекс Маркете.
+
+    Args:
+        stocks (list): Список товаров с остатками.
+        campaign_id (str): Идентификатор магазина.
+        access_token (str): OAuth-токен.
+
+    Returns:
+        dict: Ответ от API Яндекс Маркета.
+
+    Examples:
+        >>> update_stocks([{"sku": "123", "warehouseId": 1, "items": [...] }], "123456", "token")
+
+        >>> update_stocks({'123': {'items': ...}}, "123456", None)
+    """
+
     endpoint_url = "https://api.partner.market.yandex.ru/"
     headers = {
         "Content-Type": "application/json",
@@ -46,6 +78,22 @@ def update_stocks(stocks, campaign_id, access_token):
 
 
 def update_price(prices, campaign_id, access_token):
+    """Загружает цены на товары в магазине на Яндекс Маркете.
+
+    Args:
+        prices (list): Список товаров с ценами.
+        campaign_id (str): Идентификатор магазина.
+        access_token (str): OAuth-токен.
+
+    Returns:
+        dict: Ответ от API.
+
+    Examples:
+        >>> update_price([{"id": "abc", "price": {"value": 2990, "currencyId": "RUR"}}], "123", "token")
+
+        >>> update_price({'id': 123}, 123, 456)
+    """
+
     endpoint_url = "https://api.partner.market.yandex.ru/"
     headers = {
         "Content-Type": "application/json",
@@ -62,7 +110,20 @@ def update_price(prices, campaign_id, access_token):
 
 
 def get_offer_ids(campaign_id, market_token):
-    """Получить артикулы товаров Яндекс маркета"""
+    """Получает список артикулов (shopSku) всех товаров магазина.
+
+    Args:
+        campaign_id (str): Идентификатор магазина.
+        market_token (str): OAuth-токен.
+
+    Returns:
+        list: Список артикулов товаров.
+
+    Examples:
+        >>> get_offer_ids("123456", "valid_token")
+
+    """
+
     page = ""
     product_list = []
     while True:
@@ -78,7 +139,22 @@ def get_offer_ids(campaign_id, market_token):
 
 
 def create_stocks(watch_remnants, offer_ids, warehouse_id):
-    # Уберем то, что не загружено в market
+    """Формирует структуру остатков товаров для загрузки в Яндекс Маркет.
+
+    Args:
+        watch_remnants (list): Данные об остатках.
+        offer_ids (list): Список артикулов из Яндекс Маркета.
+        warehouse_id (str): Идентификатор склада.
+
+    Returns:
+        list: Список товаров с остатками в нужном формате.
+
+    Examples:
+        >>> create_stocks([{"Код": "123", "Количество": "5"}], ["123"], "456")
+
+        >>> create_stocks(None, [], None)
+    """
+
     stocks = list()
     date = str(datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z")
     for watch in watch_remnants:
@@ -123,6 +199,21 @@ def create_stocks(watch_remnants, offer_ids, warehouse_id):
 
 
 def create_prices(watch_remnants, offer_ids):
+    """Формирует структуру цен товаров для загрузки в Яндекс Маркет.
+
+    Args:
+        watch_remnants (list): Данные о товарах.
+        offer_ids (list): Список артикулов из Яндекс Маркета.
+
+    Returns:
+        list: Список словарей с ценами.
+
+    Examples:
+        >>> create_prices([{"Код": "123", "Цена": "1990"}], ["123"])
+
+        >>> create_prices({}, "1,2,3")
+    """
+
     prices = []
     for watch in watch_remnants:
         if str(watch.get("Код")) in offer_ids:
@@ -142,7 +233,23 @@ def create_prices(watch_remnants, offer_ids):
     return prices
 
 
-async def upload_prices(watch_remnants, campaign_id, market_token):
+def upload_prices(watch_remnants, campaign_id, market_token):
+    """Загружает цены товаров в магазин на Яндекс Маркете.
+
+    Args:
+        watch_remnants (list): Данные о товарах.
+        campaign_id (str): Идентификатор магазина.
+        market_token (str): OAuth-токен.
+
+    Returns:
+        list: Список загруженных цен.
+
+    Examples:
+        >>> upload_prices([{"Код": "111", "Цена": "3000"}], "123", "token")
+
+        >>> upload_prices("invalid", None, 123)
+    """
+
     offer_ids = get_offer_ids(campaign_id, market_token)
     prices = create_prices(watch_remnants, offer_ids)
     for some_prices in list(divide(prices, 500)):
@@ -150,18 +257,36 @@ async def upload_prices(watch_remnants, campaign_id, market_token):
     return prices
 
 
-async def upload_stocks(watch_remnants, campaign_id, market_token, warehouse_id):
+def upload_stocks(watch_remnants, campaign_id, market_token, warehouse_id):
+    """Загружает остатки товаров в магазин на Яндекс Маркете.
+
+    Args:
+        watch_remnants (list): Данные об остатках.
+        campaign_id (str): Идентификатор магазина.
+        market_token (str): OAuth-токен.
+        warehouse_id (str): Идентификатор склада.
+
+    Returns:
+        tuple: Кортеж из двух списков:
+            - Товары с ненулевыми остатками,
+            - Все товары с остатками.
+
+    Examples:
+        >>> upload_stocks([{"Код": "111", "Количество": "3"}], "123", "token", "456")
+
+        >>> upload_stocks({}, [], None, None)
+    """
     offer_ids = get_offer_ids(campaign_id, market_token)
     stocks = create_stocks(watch_remnants, offer_ids, warehouse_id)
     for some_stock in list(divide(stocks, 2000)):
         update_stocks(some_stock, campaign_id, market_token)
-    not_empty = list(
-        filter(lambda stock: (stock.get("items")[0].get("count") != 0), stocks)
-    )
+    not_empty = list(filter(lambda stock: (stock.get("items")[0].get("count") != 0), stocks))
     return not_empty, stocks
 
 
 def main():
+    """Загружает цены и остатки на Яндекс Маркет."""
+
     env = Env()
     market_token = env.str("MARKET_TOKEN")
     campaign_fbs_id = env.str("FBS_ID")
