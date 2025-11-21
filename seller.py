@@ -12,7 +12,30 @@ logger = logging.getLogger(__file__)
 
 
 def get_product_list(last_id, client_id, seller_token):
-    """Получить список товаров магазина озон"""
+    """Получает список товаров магазина Ozon.
+
+    Используется курсорная пагинация по id последнего товара на странице.
+
+    Args:
+        last_id (str): Последний ID, с которого продолжить загрузку товаров.
+        client_id (str): Идентификатор клиента Ozon.
+        seller_token (str): API ключ продавца.
+
+    Returns:
+        dict: Словарь с данными по товарам.
+
+    Raises:
+        requests.exceptions.HTTPError
+
+    Examples:
+        >>> get_product_list("", "12345", "abcde")  # Вернет словарь с товарами
+
+        >>> get_product_list("", None, "abcde")
+        Traceback (most recent call last):
+            ...
+        requests.exceptions.HTTPError
+    """
+
     url = "https://api-seller.ozon.ru/v2/product/list"
     headers = {
         "Client-Id": client_id,
@@ -32,7 +55,25 @@ def get_product_list(last_id, client_id, seller_token):
 
 
 def get_offer_ids(client_id, seller_token):
-    """Получить артикулы товаров магазина озон"""
+    """Получает список артикулов (offer_id) всех товаров продавца.
+
+    Args:
+        client_id (str): Идентификатор клиента Ozon.
+        seller_token (str): Токен доступа продавца.
+
+    Returns:
+        list: Список артикулов товаров.
+
+    Examples:
+        >>> get_offer_ids("12345", "abcde")
+        ['001', '002', '003']
+
+        >>> get_offer_ids("", "")
+        Traceback (most recent call last):
+            ...
+        requests.exceptions.HTTPError
+    """
+
     last_id = ""
     product_list = []
     while True:
@@ -49,7 +90,26 @@ def get_offer_ids(client_id, seller_token):
 
 
 def update_price(prices: list, client_id, seller_token):
-    """Обновить цены товаров"""
+    """Обновляет цены на товары в Ozon.
+
+    Args:
+        prices (list): Список словарей с ценами.
+        client_id (str): Идентификатор клиента Ozon.
+        seller_token (str): Токен доступа продавца.
+
+    Returns:
+        dict: Ответ от API Ozon.
+
+    Examples:
+        >>> update_price([{'offer_id': '123', 'price': '999'}], "id", "token")
+        {'result': 'success'}
+
+        >>> update_price("invalid", "id", "token")
+        Traceback (most recent call last):
+            ...
+        TypeError
+    """
+
     url = "https://api-seller.ozon.ru/v1/product/import/prices"
     headers = {
         "Client-Id": client_id,
@@ -62,7 +122,29 @@ def update_price(prices: list, client_id, seller_token):
 
 
 def update_stocks(stocks: list, client_id, seller_token):
-    """Обновить остатки"""
+    """Обновляет количество остатков товаров в Ozon.
+
+    Args:
+        stocks (list): Список словарей с остатками.
+        client_id (str): Идентификатор клиента Ozon.
+        seller_token (str): Токен доступа продавца.
+
+    Returns:
+        dict: Ответ от API Ozon.
+
+    Raises:
+        requests.exceptions.HTTPError
+
+    Examples:
+        >>> update_stocks([{'offer_id': '123', 'stock': 5}], "id", "token")
+        {'result': 'success'}
+
+        >>> update_stocks("invalid", "id", "token")
+        Traceback (most recent call last):
+            ...
+        TypeError
+    """
+
     url = "https://api-seller.ozon.ru/v1/product/import/stocks"
     headers = {
         "Client-Id": client_id,
@@ -75,7 +157,21 @@ def update_stocks(stocks: list, client_id, seller_token):
 
 
 def download_stock():
-    """Скачать файл ostatki с сайта casio"""
+    """Загружает данные по остаткам часов с сайта Casio.
+
+    Returns:
+        list: Список остатков товаров.
+
+    Raises:
+        requests.exceptions.HTTPError
+
+    Examples:
+        >>> remnants = download_stock()
+        >>> remnants[0]['Код']
+        '12345'
+
+    """
+
     # Скачать остатки с сайта
     casio_url = "https://timeworld.ru/upload/files/ostatki.zip"
     session = requests.Session()
@@ -96,6 +192,25 @@ def download_stock():
 
 
 def create_stocks(watch_remnants, offer_ids):
+    """Создает список остатков по артикулу на основе загруженных данных.
+
+    Args:
+        watch_remnants (list): Список остатков из Excel-файла.
+        offer_ids (list): Список артикулов, загруженных в Ozon.
+
+    Returns:
+        list: Список остатков для загрузки в Ozon.
+
+    Examples:
+        >>> create_stocks([{'Код': '123', 'Количество': '>10'}], ['123'])
+        [{'offer_id': '123', 'stock': 100}]
+
+        >>> create_stocks(None, None)
+        Traceback (most recent call last):
+            ...
+        TypeError
+    """
+
     # Уберем то, что не загружено в seller
     stocks = []
     for watch in watch_remnants:
@@ -116,6 +231,25 @@ def create_stocks(watch_remnants, offer_ids):
 
 
 def create_prices(watch_remnants, offer_ids):
+    """Создает список цен на товары по артикулу.
+
+    Args:
+        watch_remnants (list): Остатки и цены из Excel-файла.
+        offer_ids (list): Список артикулов для обновления.
+
+    Returns:
+        list: Список словарей с ценами для API Ozon.
+
+    Examples:
+        >>> create_prices([{'Код': '123', 'Цена': "5'990.00 руб."}], ['123'])
+        [{'offer_id': '123', 'price': '5990', ...}]
+
+        >>> create_prices(None, None)
+        Traceback (most recent call last):
+            ...
+        TypeError
+    """
+
     prices = []
     for watch in watch_remnants:
         if str(watch.get("Код")) in offer_ids:
@@ -131,17 +265,65 @@ def create_prices(watch_remnants, offer_ids):
 
 
 def price_conversion(price: str) -> str:
-    """Преобразовать цену. Пример: 5'990.00 руб. -> 5990"""
+    """Преобразует строку с ценой.
+
+    Извлекает количество рублей, без копеек, разделителей, валюты.
+
+    Args:
+        price (str): Строка с ценой для преобразования.
+
+    Returns:
+        str: Строка, содержащая только количество рублей.
+
+    Examples:
+        >>> price_conversion("5'990.00 руб.")
+        '5990'
+
+        >>> price_conversion(5900.00)
+        Traceback (most recent call last):
+            ...
+        AttributeError: 'float' object has no attribute 'split'
+    """
+
     return re.sub("[^0-9]", "", price.split(".")[0])
 
 
 def divide(lst: list, n: int):
-    """Разделить список lst на части по n элементов"""
+    """Разбивает список на подсписки длиной не более n элементов.
+
+    Args:
+        lst (list): Исходный список.
+        n (int): Размер каждого блока.
+
+    Returns:
+        generator: Генератор подсписков.
+
+    Examples:
+        >>> list(divide([1, 2, 3, 4], 2))
+        [[1, 2], [3, 4]]
+
+        >>> list(divide({'key1': 'value1', 'key_2': 'value2'}, 2))
+        Traceback (most recent call last):
+            ...
+        TypeError
+    """
+
     for i in range(0, len(lst), n):
         yield lst[i : i + n]
 
 
-async def upload_prices(watch_remnants, client_id, seller_token):
+def upload_prices(watch_remnants, client_id, seller_token):
+    """Загружает цены товаров в Ozon.
+
+    Args:
+        watch_remnants (list): Список данных по товарам.
+        client_id (str): Идентификатор клиента.
+        seller_token (str): Токен продавца.
+
+    Returns:
+        list: Список загруженных цен.
+    """
+
     offer_ids = get_offer_ids(client_id, seller_token)
     prices = create_prices(watch_remnants, offer_ids)
     for some_price in list(divide(prices, 1000)):
@@ -149,7 +331,18 @@ async def upload_prices(watch_remnants, client_id, seller_token):
     return prices
 
 
-async def upload_stocks(watch_remnants, client_id, seller_token):
+def upload_stocks(watch_remnants, client_id, seller_token):
+    """Загружает остатки товаров в Ozon.
+
+    Args:
+        watch_remnants (list): Список остатков товаров.
+        client_id (str): Идентификатор клиента.
+        seller_token (str): Токен продавца.
+
+    Returns:
+        tuple: Кортеж из списков (ненулевые остатки, все остатки).
+    """
+
     offer_ids = get_offer_ids(client_id, seller_token)
     stocks = create_stocks(watch_remnants, offer_ids)
     for some_stock in list(divide(stocks, 100)):
@@ -159,6 +352,8 @@ async def upload_stocks(watch_remnants, client_id, seller_token):
 
 
 def main():
+    """Загружает остатки с сайта Casio и обновляет данные в магазине Ozon."""
+
     env = Env()
     seller_token = env.str("SELLER_TOKEN")
     client_id = env.str("CLIENT_ID")
